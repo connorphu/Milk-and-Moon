@@ -1,4 +1,12 @@
-import { Component, inject, signal, TemplateRef, viewChild, viewChildren } from '@angular/core'
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+  viewChildren
+} from '@angular/core'
 import { NgTemplateOutlet } from '@angular/common'
 import { form, FormField } from '@angular/forms/signals'
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog'
@@ -11,10 +19,12 @@ import { MatStepper, MatStepperModule } from '@angular/material/stepper'
 import { provideNativeDateAdapter } from '@angular/material/core'
 import { MatButtonModule } from '@angular/material/button'
 import { MatIconModule } from '@angular/material/icon'
+import { MatRadioModule } from '@angular/material/radio'
 import { TemplateName } from '../../../../shared/directives/template-name'
-import { FeedLogRequest } from '../../../../core/models/feed-log'
+import { FeedLogRequest, FeedType } from '../../../../core/models/feed-log'
 import { TrackerService } from '../../../../core/services/tracker'
 import { QuickNote, TrackerStep } from '../../tracker.model'
+import { BabyService } from '../../../../core/services/baby'
 
 @Component({
   selector: 'app-feed-form-dialog',
@@ -31,36 +41,33 @@ import { QuickNote, TrackerStep } from '../../tracker.model'
     MatChipsModule,
     MatTimepickerModule,
     MatButtonModule,
-    MatIconModule
+    MatIconModule,
+    MatRadioModule
   ],
   templateUrl: './feed-tracker-dialog.html',
   styleUrl: './feed-tracker-dialog.css'
 })
 export class FeedTrackerDialog {
-  readonly dialogRef = inject(MatDialogRef<FeedTrackerDialog>)
-  readonly allTemplateRefs = viewChildren(TemplateName)
-  readonly feedStepper = viewChild.required<MatStepper>('stepper')
+  private trackerService = inject(TrackerService)
+  private babyService = inject(BabyService)
+
+  private readonly dialogRef = inject(MatDialogRef<FeedTrackerDialog>)
+  private readonly allTemplateRefs = viewChildren(TemplateName)
+  private readonly feedStepper = viewChild.required<MatStepper>('stepper')
 
   // step order matters
-  readonly breastSteps: TrackerStep[] = [
-    { name: 'time' },
-    { name: 'breastSide' },
-    { name: 'notes' }
-  ]
-  readonly bottleSteps: TrackerStep[] = [
-    { name: 'bottleSize' },
-    { name: 'milkType' },
-    { name: 'time' },
-    { name: 'milkConsumed' },
-    { name: 'notes' }
-  ]
-  readonly quickNotes: QuickNote[] = [
-    { description: 'Fast feed' },
-    { description: 'Slow feed' },
-    { description: 'Spit up' },
-    { description: 'No latch/refusal' }
-  ]
-  readonly feedModel = signal<FeedLogRequest>({
+  private readonly stepsByFeedType: Record<FeedType, TrackerStep[]> = {
+    breast: [{ name: 'time' }, { name: 'breastSide' }, { name: 'notes' }],
+    bottle: [
+      { name: 'bottleSize' },
+      { name: 'milkType' },
+      { name: 'time' },
+      { name: 'milkConsumed' },
+      { name: 'notes' }
+    ]
+  }
+
+  private readonly feedModel = signal<FeedLogRequest>({
     bottleSize: 0,
     feedType: null,
     breastSide: [],
@@ -71,10 +78,28 @@ export class FeedTrackerDialog {
     notes: ''
   } as unknown as FeedLogRequest)
 
+  protected readonly quickNotes: QuickNote[] = [
+    { description: 'Fast feed' },
+    { description: 'Slow feed' },
+    { description: 'Spit up' },
+    { description: 'No latch/refusal' }
+  ]
   protected feedForm = form(this.feedModel)
-  protected allSteps: TrackerStep[] = []
+  protected allSteps = computed(() => {
+    const feedType = this.feedForm.feedType().value()
+    const templates = this.allTemplateRefs()
+    const steps = feedType ? this.stepsByFeedType[feedType] : []
 
-  private trackerService = inject(TrackerService)
+    return steps.map((step) => ({
+      ...step,
+      templateRef: templates.find((template) => template.templateName() === step.name)?.templateRef
+    }))
+  })
+  protected readonly babies = this.babyService.babies
+  protected readonly hasMultipleBabies = computed(() => this.babies().length > 1)
+  protected readonly selectedBabyId = linkedSignal(() =>
+    this.babies().length === 1 ? this.babies()[0].id : undefined
+  )
 
   goBack() {
     this.feedStepper().previous()
@@ -86,13 +111,6 @@ export class FeedTrackerDialog {
 
   onFeedTypeChange(event: MatChipListboxChange) {
     this.feedForm.feedType().value.set(event.value ?? null)
-    this.allSteps =
-      event.value === 'breast' ? this.breastSteps : event.value === 'bottle' ? this.bottleSteps : []
-    this.allSteps.forEach((step) => {
-      step.templateRef = this.allTemplateRefs().find(
-        (template) => template.templateName() === step.name
-      )?.templateRef
-    })
   }
 
   onQuickNotesChange(event: MatChipListboxChange) {
@@ -116,8 +134,13 @@ export class FeedTrackerDialog {
   }
 
   onSave() {
-    this.trackerService.track('feed', this.feedForm().value()).subscribe((succeed) => {
+    const babyId = this.selectedBabyId()
+    if (!babyId) return
+    this.trackerService.track('feed', this.feedModel(), babyId).subscribe(
+      (res) => {
+        if (res.result === 'ok') this.dialogRef.close()
+      }
       // TODO: add toasts?
-    })
+    )
   }
 }

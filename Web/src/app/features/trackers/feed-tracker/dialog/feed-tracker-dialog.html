@@ -78,6 +78,20 @@
 <div class="flex-1 flex flex-col tracker-dialog-body">
   <form>
     <mat-stepper #stepper>
+      @if (hasMultipleBabies()) {
+        <mat-step>
+          <mat-label>Log for:</mat-label>
+          <mat-radio-group
+            [value]="selectedBabyId()"
+            (change)="selectedBabyId.set($event.value)"
+            aria-label="Baby"
+          >
+            @for (baby of babies(); track baby.id) {
+              <mat-radio-button [value]="baby.id">{{ baby.name }}</mat-radio-button>
+            }
+          </mat-radio-group>
+        </mat-step>
+      }
       <mat-step>
         <mat-label>Feeding Type</mat-label>
         <mat-chip-listbox (change)="onFeedTypeChange($event)" aria-label="Feed type">
@@ -85,7 +99,7 @@
           <mat-chip-option value="bottle">Bottle</mat-chip-option>
         </mat-chip-listbox>
       </mat-step>
-      @for (step of allSteps; track step.name) {
+      @for (step of allSteps(); track step.name) {
         <mat-step>
           <ng-container [ngTemplateOutlet]="step.templateRef"></ng-container>
         </mat-step>
@@ -109,5 +123,5 @@
 
 <mat-dialog-actions>
   <button matButton mat-dialog-close type="button">Cancel</button>
-  <button matButton="filled" (click)="onSave()" mat-dialog-close type="button">Save</button>
+  <button matButton="filled" (click)="onSave()" type="button">Save</button>
 </mat-dialog-actions>
