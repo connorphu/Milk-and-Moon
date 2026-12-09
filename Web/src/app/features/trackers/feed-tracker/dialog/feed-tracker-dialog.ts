@@ -26,6 +26,11 @@ import { TrackerService } from '../../../../core/services/tracker'
 import { QuickNote, TrackerStep } from '../../tracker.model'
 import { BabyService } from '../../../../core/services/baby'
 
+type FeedFormModel = Omit<FeedLogRequest, 'feedType' | 'startTime' | 'timezone'> & {
+  feedType: FeedType | null
+  startTime: string | null
+}
+
 @Component({
   selector: 'app-feed-form-dialog',
   providers: [provideNativeDateAdapter()],
@@ -67,7 +72,7 @@ export class FeedTrackerDialog {
     ]
   }
 
-  private readonly feedModel = signal<FeedLogRequest>({
+  private readonly feedModel = signal<FeedFormModel>({
     bottleSize: 0,
     feedType: null,
     breastSide: [],
@@ -76,7 +81,7 @@ export class FeedTrackerDialog {
     startTime: null,
     endTime: null,
     notes: ''
-  } as unknown as FeedLogRequest)
+  })
 
   protected readonly quickNotes: QuickNote[] = [
     { description: 'Fast feed' },
@@ -135,8 +140,10 @@ export class FeedTrackerDialog {
 
   onSave() {
     const babyId = this.selectedBabyId()
-    if (!babyId) return
-    this.trackerService.track('feed', this.feedModel(), babyId).subscribe(
+    const { feedType, startTime, ...rest } = this.feedModel()
+    if (!babyId || !feedType || !startTime) return
+
+    this.trackerService.track('feed', { ...rest, feedType, startTime }, babyId).subscribe(
       (res) => {
         if (res.result === 'ok') this.dialogRef.close()
       }

@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core'
-import { ApiResult, LogRequest, LogResponse, LogsResult } from '../models/log-contracts'
+import { ApiResult, TrackInput, LogRequest, LogResponse, LogsResult } from '../models/log-contracts'
 import { HttpClient, HttpErrorResponse } from '@angular/common/http'
 import { catchError, map, Observable, of, startWith, Subject, switchMap, tap } from 'rxjs'
 import { DateTime } from 'luxon'
@@ -48,11 +48,11 @@ export class TrackerService {
 
   track(
     type: 'feed' | 'diaper' | 'pump' | 'sleep',
-    request: LogRequest,
+    input: TrackInput,
     babyId?: string
   ): Observable<ApiResult<LogResponse>> {
     const endpoint = type === 'pump' ? this.pumpUrl : `${this.babyUrl}/${babyId}/${type}-logs`
-    const body = { ...request, timezone: DateTime.local().zoneName }
+    const body = { ...input, timezone: DateTime.local().zoneName }
     return this.http.post<LogResponse>(endpoint, body).pipe(
       tap(() => this.refresh$.next()),
       map((data) => ({ result: 'ok', data }) as const),

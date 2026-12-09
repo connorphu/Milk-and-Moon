@@ -4,7 +4,11 @@ import { FeedLogRequest, FeedLogResponse } from './feed-log'
 import { PumpLogRequest, PumpLogResponse } from './pump-log'
 import { SleepLogRequest, SleepLogResponse } from './sleep-log'
 
-export type LogRequest = FeedLogRequest | DiaperLogRequest | SleepLogRequest | PumpLogRequest
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+type LogRequest = FeedLogRequest | DiaperLogRequest | SleepLogRequest | PumpLogRequest
+
+export type TrackInput = DistributiveOmit<LogRequest, 'timezone'>
 
 export type LogResponse = FeedLogResponse | DiaperLogResponse | SleepLogResponse | PumpLogResponse
 
