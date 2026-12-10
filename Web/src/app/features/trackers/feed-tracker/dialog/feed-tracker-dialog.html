@@ -123,5 +123,7 @@
 
 <mat-dialog-actions>
   <button matButton mat-dialog-close type="button">Cancel</button>
-  <button matButton="filled" (click)="onSave()" type="button">Save</button>
+  <button matButton="filled" [disabled]="feedForm().invalid()" (click)="onSave()" type="button">
+    Save
+  </button>
 </mat-dialog-actions>

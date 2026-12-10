@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core'
-import { ApiResult, TrackInput, LogRequest, LogResponse, LogsResult } from '../models/log-contracts'
+import { ApiResult, TrackInput, LogResponse, LogsResult } from '../models/log-contracts'
 import { HttpClient, HttpErrorResponse } from '@angular/common/http'
 import { catchError, map, Observable, of, startWith, Subject, switchMap, tap } from 'rxjs'
 import { DateTime } from 'luxon'

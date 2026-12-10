@@ -8,7 +8,7 @@ import {
   viewChildren
 } from '@angular/core'
 import { NgTemplateOutlet } from '@angular/common'
-import { form, FormField } from '@angular/forms/signals'
+import { form, FormField, required } from '@angular/forms/signals'
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog'
 import { MatFormFieldModule } from '@angular/material/form-field'
 import { MatInputModule } from '@angular/material/input'
@@ -29,6 +29,19 @@ import { BabyService } from '../../../../core/services/baby'
 type FeedFormModel = Omit<FeedLogRequest, 'feedType' | 'startTime' | 'timezone'> & {
   feedType: FeedType | null
   startTime: string | null
+}
+
+function emptyFeed(): FeedFormModel {
+  return {
+    feedType: null,
+    bottleSize: 0,
+    breastSide: [],
+    milkType: [],
+    milkConsumed: 0,
+    startTime: null,
+    endTime: null,
+    notes: ''
+  }
 }
 
 @Component({
@@ -72,16 +85,7 @@ export class FeedTrackerDialog {
     ]
   }
 
-  private readonly feedModel = signal<FeedFormModel>({
-    bottleSize: 0,
-    feedType: null,
-    breastSide: [],
-    milkType: [],
-    milkConsumed: 0,
-    startTime: null,
-    endTime: null,
-    notes: ''
-  })
+  private readonly feedModel = signal<FeedFormModel>(emptyFeed())
 
   protected readonly quickNotes: QuickNote[] = [
     { description: 'Fast feed' },
@@ -89,7 +93,10 @@ export class FeedTrackerDialog {
     { description: 'Spit up' },
     { description: 'No latch/refusal' }
   ]
-  protected feedForm = form(this.feedModel)
+  protected feedForm = form(this.feedModel, (p) => {
+    required(p.feedType)
+    required(p.startTime)
+  })
   protected allSteps = computed(() => {
     const feedType = this.feedForm.feedType().value()
     const templates = this.allTemplateRefs()
@@ -115,7 +122,13 @@ export class FeedTrackerDialog {
   }
 
   onFeedTypeChange(event: MatChipListboxChange) {
-    this.feedForm.feedType().value.set(event.value ?? null)
+    this.feedModel.update(({ startTime, endTime, notes }) => ({
+      ...emptyFeed(),
+      feedType: event.value ?? null,
+      startTime,
+      endTime,
+      notes
+    }))
   }
 
   onQuickNotesChange(event: MatChipListboxChange) {
@@ -132,10 +145,6 @@ export class FeedTrackerDialog {
         })
       )
     }
-  }
-
-  onNoClick(): void {
-    this.dialogRef.close()
   }
 
   onSave() {
