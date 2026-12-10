@@ -7,7 +7,7 @@
   <main class="page-content">
     @let r = data();
     @if (r.result === 'error') {
-      <div>{{ r.error }}</div>
+      <div>{{ r.error.message }}</div>
     } @else if (r.result === 'ok') {
       <app-daily-summary [data]="r.data"></app-daily-summary>
       <app-timeline-list [data]="r.data"></app-timeline-list>
