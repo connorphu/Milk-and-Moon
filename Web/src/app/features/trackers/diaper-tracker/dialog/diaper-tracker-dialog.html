@@ -1,6 +1,10 @@
 <ng-template template-name="peeColor">
   <mat-label>Pee Color</mat-label>
-  <mat-chip-listbox (change)="onPeeColorChange($event)" aria-label="Pee color">
+  <mat-chip-listbox
+    [value]="diaperForm.peeColor().value()"
+    (change)="onPeeColorChange($event)"
+    aria-label="Pee color"
+  >
     <mat-chip-option>clear</mat-chip-option>
     <mat-chip-option>light yellow</mat-chip-option>
     <mat-chip-option>dark yellow</mat-chip-option>
@@ -37,7 +41,11 @@
 
 <ng-template template-name="rash">
   <mat-label>Rash</mat-label>
-  <mat-chip-listbox (change)="onRashChange($event)" aria-label="Rash">
+  <mat-chip-listbox
+    [value]="diaperForm.rash().value()"
+    (change)="onRashChange($event)"
+    aria-label="Rash"
+  >
     <mat-chip-option value="">None</mat-chip-option>
     <mat-chip-option value="mild">Mild</mat-chip-option>
     <mat-chip-option value="moderate">Moderate</mat-chip-option>
@@ -60,7 +68,7 @@
 
 <ng-template template-name="rashLocation">
   <mat-label>Rash Location</mat-label>
-  <mat-chip-listbox multiple [formField]="diaperForm.rashLocation" aria-label="Rash">
+  <mat-chip-listbox multiple [formField]="diaperForm.rashLocation" aria-label="Rash location">
     <mat-chip-option value="front">Front</mat-chip-option>
     <mat-chip-option value="back">Back</mat-chip-option>
     <mat-chip-option value="folds">Folds</mat-chip-option>
@@ -106,6 +114,20 @@
 <div class="flex-1 flex flex-col tracker-dialog-body">
   <form>
     <mat-stepper #stepper>
+      @if (hasMultipleBabies()) {
+        <mat-step>
+          <mat-label>Log for:</mat-label>
+          <mat-radio-group
+            [value]="selectedBabyId()"
+            (change)="selectedBabyId.set($event.value)"
+            aria-label="Baby"
+          >
+            @for (baby of babies(); track baby.id) {
+              <mat-radio-button [value]="baby.id">{{ baby.name }}</mat-radio-button>
+            }
+          </mat-radio-group>
+        </mat-step>
+      }
       <mat-step>
         <mat-label>Diaper Content Type</mat-label>
         <mat-chip-listbox (change)="onDiaperTypeChange($event)" aria-label="Diaper content type">
@@ -114,7 +136,7 @@
           <mat-chip-option value="both">Both</mat-chip-option>
         </mat-chip-listbox>
       </mat-step>
-      @for (step of allSteps; track step.name) {
+      @for (step of allSteps(); track step.name) {
         <mat-step>
           <ng-container [ngTemplateOutlet]="step.templateRef"></ng-container>
         </mat-step>
@@ -138,5 +160,7 @@
 
 <mat-dialog-actions>
   <button matButton mat-dialog-close type="button">Cancel</button>
-  <button matButton="filled" (click)="onSave()" mat-dialog-close type="button">Save</button>
+  <button matButton="filled" [disabled]="diaperForm().invalid()" (click)="onSave()" type="button">
+    Save
+  </button>
 </mat-dialog-actions>
