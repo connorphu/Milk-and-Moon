@@ -1,19 +1,11 @@
+import { Component, computed, inject, signal, viewChild, viewChildren } from '@angular/core'
 import { NgTemplateOutlet } from '@angular/common'
-import {
-  AfterViewInit,
-  Component,
-  inject,
-  signal,
-  TemplateRef,
-  viewChild,
-  viewChildren
-} from '@angular/core'
+import { form, FormField, required } from '@angular/forms/signals'
 import { provideNativeDateAdapter } from '@angular/material/core'
-import { form, FormField } from '@angular/forms/signals'
 import { MatButtonModule } from '@angular/material/button'
 import { MatChipListboxChange, MatChipsModule } from '@angular/material/chips'
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog'
-import { MatFormFieldModule, MatLabel } from '@angular/material/form-field'
+import { MatFormFieldModule } from '@angular/material/form-field'
 import { MatInputModule } from '@angular/material/input'
 import { MatStepper, MatStepperModule } from '@angular/material/stepper'
 import { MatTimepickerModule } from '@angular/material/timepicker'
@@ -23,6 +15,20 @@ import { TemplateName } from '../../../../shared/directives/template-name'
 import { PumpLogRequest } from '../../../../core/models/pump-log'
 import { TrackerService } from '../../../../core/services/tracker'
 import { QuickNote, TrackerStep } from '../../tracker.model'
+
+type PumpFormModel = Omit<PumpLogRequest, 'startTime' | 'timezone'> & {
+  startTime: string | null
+}
+
+function emptyPump(): PumpFormModel {
+  return {
+    startTime: null,
+    endTime: null,
+    leftAmount: 0,
+    rightAmount: 0,
+    notes: ''
+  }
+}
 
 @Component({
   selector: 'app-pump-tracker-dialog',
@@ -35,7 +41,6 @@ import { QuickNote, TrackerStep } from '../../tracker.model'
     MatInputModule,
     MatButtonModule,
     MatDialogModule,
-    MatLabel,
     MatStepperModule,
     MatChipsModule,
     MatTimepickerModule,
@@ -45,37 +50,33 @@ import { QuickNote, TrackerStep } from '../../tracker.model'
   templateUrl: './pump-tracker-dialog.html',
   styleUrl: './pump-tracker-dialog.css'
 })
-export class PumpTrackerDialog implements AfterViewInit {
-  readonly dialogRef = inject(MatDialogRef<PumpTrackerDialog>)
-  readonly allTemplateRefs = viewChildren(TemplateName)
-  readonly pumpStepper = viewChild.required<MatStepper>('stepper')
+export class PumpTrackerDialog {
+  private trackerService = inject(TrackerService)
+
+  private readonly dialogRef = inject(MatDialogRef<PumpTrackerDialog>)
+  private readonly allTemplateRefs = viewChildren(TemplateName)
+  private readonly pumpStepper = viewChild.required<MatStepper>('stepper')
 
   // step order matters
-  readonly allSteps: TrackerStep[] = [{ name: 'time' }, { name: 'amount' }, { name: 'notes' }]
-  readonly quickNotes: QuickNote[] = [
+  private readonly steps: TrackerStep[] = [{ name: 'time' }, { name: 'amount' }, { name: 'notes' }]
+
+  private readonly pumpModel = signal<PumpFormModel>(emptyPump())
+
+  protected readonly quickNotes: QuickNote[] = [
     { description: 'Painful' },
     { description: 'Low amount' },
     { description: 'High amount' }
   ]
-  readonly pumpModel = signal<PumpLogRequest>({
-    startTime: null,
-    endTime: null,
-    leftAmount: 0,
-    rightAmount: 0,
-    notes: ''
-  } as unknown as PumpLogRequest)
-
-  protected pumpForm = form(this.pumpModel)
-
-  private trackerService = inject(TrackerService)
-
-  ngAfterViewInit(): void {
-    this.allSteps.forEach((step) => {
-      step.templateRef = this.allTemplateRefs().find(
-        (template) => template.templateName() === step.name
-      )?.templateRef
-    })
-  }
+  protected pumpForm = form(this.pumpModel, (p) => {
+    required(p.startTime)
+  })
+  protected allSteps = computed(() => {
+    const templates = this.allTemplateRefs()
+    return this.steps.map((step) => ({
+      ...step,
+      templateRef: templates.find((template) => template.templateName() === step.name)?.templateRef
+    }))
+  })
 
   goBack() {
     this.pumpStepper().previous()
@@ -102,8 +103,14 @@ export class PumpTrackerDialog implements AfterViewInit {
   }
 
   onSave() {
-    this.trackerService.track('pump', this.pumpForm().value()).subscribe((succeed) => {
+    const { startTime, ...rest } = this.pumpModel()
+    if (!startTime) return
+
+    this.trackerService.track('pump', { ...rest, startTime }).subscribe(
+      (res) => {
+        if (res.result === 'ok') this.dialogRef.close()
+      }
       // TODO: add toasts?
-    })
+    )
   }
 }
