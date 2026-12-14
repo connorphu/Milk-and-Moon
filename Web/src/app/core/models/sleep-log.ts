@@ -1,7 +1,9 @@
 import { BaseBabyLog, BaseLogRequest, BaseLogResponse } from './base-log'
 
+export type SleepLocation = 'bassinet' | 'crib' | 'contactNap' | 'stroller' | 'car' | 'other'
+
 export interface SleepLogRequest extends BaseLogRequest {
-  location: string | null
+  location: SleepLocation | null
   wakeReasons: string[]
   endTime: string | null
 }

@@ -23,7 +23,7 @@
 <ng-template template-name="location">
   <mat-label>Location</mat-label>
   <mat-chip-listbox (change)="onLocationChange($event)" aria-label="Location">
-    <mat-chip-option value="bassinet">Front</mat-chip-option>
+    <mat-chip-option value="bassinet">Bassinet</mat-chip-option>
     <mat-chip-option value="crib">Crib</mat-chip-option>
     <mat-chip-option value="contactNap">Contact Nap</mat-chip-option>
     <mat-chip-option value="stroller">Stroller</mat-chip-option>
@@ -40,7 +40,7 @@
 
 <ng-template template-name="wakeReason">
   <mat-label>Wake Reason(s)</mat-label>
-  <mat-chip-listbox multiple [formField]="sleepForm.wakeReasons" aria-label="Rash">
+  <mat-chip-listbox multiple [formField]="sleepForm.wakeReasons" aria-label="Wake reasons">
     <mat-chip-option value="hungry">Hungry</mat-chip-option>
     <mat-chip-option value="diaper">Diaper</mat-chip-option>
     <mat-chip-option value="naturally">Naturally</mat-chip-option>
@@ -74,7 +74,21 @@
 <div class="flex-1 flex flex-col tracker-dialog-body">
   <form>
     <mat-stepper #stepper>
-      @for (step of allSteps; track step.name) {
+      @if (hasMultipleBabies()) {
+        <mat-step>
+          <mat-label>Log for:</mat-label>
+          <mat-radio-group
+            [value]="selectedBabyId()"
+            (change)="selectedBabyId.set($event.value)"
+            aria-label="Baby"
+          >
+            @for (baby of babies(); track baby.id) {
+              <mat-radio-button [value]="baby.id">{{ baby.name }}</mat-radio-button>
+            }
+          </mat-radio-group>
+        </mat-step>
+      }
+      @for (step of allSteps(); track step.name) {
         <mat-step>
           <ng-container [ngTemplateOutlet]="step.templateRef"></ng-container>
         </mat-step>
@@ -98,5 +112,7 @@
 
 <mat-dialog-actions>
   <button matButton mat-dialog-close type="button">Cancel</button>
-  <button matButton="filled" (click)="onSave()" mat-dialog-close type="button">Save</button>
+  <button matButton="filled" [disabled]="sleepForm().invalid()" (click)="onSave()" type="button">
+    Save
+  </button>
 </mat-dialog-actions>

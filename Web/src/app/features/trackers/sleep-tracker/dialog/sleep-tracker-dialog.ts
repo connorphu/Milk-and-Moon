@@ -1,28 +1,43 @@
-import { NgTemplateOutlet } from '@angular/common'
 import {
-  AfterViewInit,
   Component,
+  computed,
   inject,
+  linkedSignal,
   signal,
-  TemplateRef,
   viewChild,
   viewChildren
 } from '@angular/core'
+import { NgTemplateOutlet } from '@angular/common'
+import { form, FormField, required } from '@angular/forms/signals'
 import { provideNativeDateAdapter } from '@angular/material/core'
-import { form, FormField } from '@angular/forms/signals'
 import { MatButtonModule } from '@angular/material/button'
 import { MatChipListboxChange, MatChipsModule } from '@angular/material/chips'
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog'
-import { MatFormFieldModule, MatLabel } from '@angular/material/form-field'
+import { MatFormFieldModule } from '@angular/material/form-field'
 import { MatInputModule } from '@angular/material/input'
 import { MatStepper, MatStepperModule } from '@angular/material/stepper'
 import { MatTimepickerModule } from '@angular/material/timepicker'
-import { MatSliderModule } from '@angular/material/slider'
 import { MatIconModule } from '@angular/material/icon'
+import { MatRadioModule } from '@angular/material/radio'
 import { TemplateName } from '../../../../shared/directives/template-name'
 import { SleepLogRequest } from '../../../../core/models/sleep-log'
 import { TrackerService } from '../../../../core/services/tracker'
+import { BabyService } from '../../../../core/services/baby'
 import { QuickNote, TrackerStep } from '../../tracker.model'
+
+type SleepFormModel = Omit<SleepLogRequest, 'startTime' | 'timezone'> & {
+  startTime: string | null
+}
+
+function emptySleep(): SleepFormModel {
+  return {
+    startTime: null,
+    endTime: null,
+    location: null,
+    wakeReasons: [],
+    notes: ''
+  }
+}
 
 @Component({
   selector: 'app-sleep-tracker-dialog',
@@ -35,51 +50,52 @@ import { QuickNote, TrackerStep } from '../../tracker.model'
     MatInputModule,
     MatButtonModule,
     MatDialogModule,
-    MatLabel,
     MatStepperModule,
     MatChipsModule,
     MatTimepickerModule,
-    MatSliderModule,
-    MatIconModule
+    MatIconModule,
+    MatRadioModule
   ],
   templateUrl: './sleep-tracker-dialog.html',
   styleUrl: './sleep-tracker-dialog.css'
 })
-export class SleepTrackerDialog implements AfterViewInit {
-  readonly dialogRef = inject(MatDialogRef<SleepTrackerDialog>)
-  readonly allTemplateRefs = viewChildren(TemplateName)
-  readonly sleepStepper = viewChild.required<MatStepper>('stepper')
+export class SleepTrackerDialog {
+  private trackerService = inject(TrackerService)
+  private babyService = inject(BabyService)
+
+  private readonly dialogRef = inject(MatDialogRef<SleepTrackerDialog>)
+  private readonly allTemplateRefs = viewChildren(TemplateName)
+  private readonly sleepStepper = viewChild.required<MatStepper>('stepper')
 
   // step order matters
-  readonly allSteps: TrackerStep[] = [
+  private readonly steps: TrackerStep[] = [
     { name: 'time' },
     { name: 'location' },
     { name: 'wakeReason' },
     { name: 'notes' }
   ]
-  readonly quickNotes: QuickNote[] = [
+
+  private readonly sleepModel = signal<SleepFormModel>(emptySleep())
+
+  protected readonly quickNotes: QuickNote[] = [
     { description: 'Frequent wakes' },
     { description: 'Slept all night' }
   ]
-  readonly sleepModel = signal<SleepLogRequest>({
-    startTime: null,
-    endTime: null,
-    location: null,
-    wakeReason: [],
-    notes: ''
-  } as unknown as SleepLogRequest)
-
-  protected sleepForm = form(this.sleepModel)
-
-  private trackerService = inject(TrackerService)
-
-  ngAfterViewInit(): void {
-    this.allSteps.forEach((step) => {
-      step.templateRef = this.allTemplateRefs().find(
-        (template) => template.templateName() === step.name
-      )?.templateRef
-    })
-  }
+  protected sleepForm = form(this.sleepModel, (p) => {
+    required(p.startTime)
+  })
+  protected allSteps = computed(() => {
+    const templates = this.allTemplateRefs()
+    return this.steps.map((step) => ({
+      ...step,
+      templateRef: templates.find((template) => template.templateName() === step.name)?.templateRef
+    }))
+  })
+  protected readonly babies = this.babyService.babies
+  protected readonly hasMultipleBabies = computed(() => this.babies().length > 1)
+  protected readonly selectedBabyId = linkedSignal(() =>
+    this.babies().length === 1 ? this.babies()[0].id : undefined
+  )
 
   goBack() {
     this.sleepStepper().previous()
@@ -92,8 +108,6 @@ export class SleepTrackerDialog implements AfterViewInit {
   onLocationChange(event: MatChipListboxChange) {
     this.sleepForm.location().value.set(event.value ?? null)
   }
-
-  onExplaination(event: InputEvent) {}
 
   onQuickNotesChange(event: MatChipListboxChange) {
     if (!event.value.length) {
@@ -112,8 +126,15 @@ export class SleepTrackerDialog implements AfterViewInit {
   }
 
   onSave() {
-    this.trackerService.track('sleep', this.sleepForm().value()).subscribe((succeed) => {
+    const babyId = this.selectedBabyId()
+    const { startTime, ...rest } = this.sleepModel()
+    if (!babyId || !startTime) return
+
+    this.trackerService.track('sleep', { ...rest, startTime }, babyId).subscribe(
+      (res) => {
+        if (res.result === 'ok') this.dialogRef.close()
+      }
       // TODO: add toasts?
-    })
+    )
   }
 }
