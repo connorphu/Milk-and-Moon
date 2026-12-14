@@ -1,7 +1,9 @@
 import { BaseBabyLog, BaseLogRequest, BaseLogResponse } from './base-log'
 
+export type DiaperType = 'wet' | 'poopy' | 'both'
+
 export interface DiaperLogRequest extends BaseLogRequest {
-  diaperType: string
+  diaperType: DiaperType
   peeColor: string | null
   stoolColor: string[]
   stoolTexture: string[]

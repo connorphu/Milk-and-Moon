@@ -1,19 +1,47 @@
-import { Component, inject, signal, TemplateRef, viewChild, viewChildren } from '@angular/core'
-import { form, FormField } from '@angular/forms/signals'
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+  viewChildren
+} from '@angular/core'
 import { NgTemplateOutlet } from '@angular/common'
+import { form, FormField, required } from '@angular/forms/signals'
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog'
 import { MatStepper, MatStepperModule } from '@angular/material/stepper'
 import { MatChipListboxChange, MatChipsModule } from '@angular/material/chips'
-import { MatFormFieldModule, MatLabel } from '@angular/material/form-field'
-import { TemplateName } from '../../../../shared/directives/template-name'
+import { MatFormFieldModule } from '@angular/material/form-field'
 import { MatButtonModule } from '@angular/material/button'
 import { MatIconModule } from '@angular/material/icon'
 import { MatTimepickerModule } from '@angular/material/timepicker'
 import { MatInputModule } from '@angular/material/input'
+import { MatRadioModule } from '@angular/material/radio'
 import { provideNativeDateAdapter } from '@angular/material/core'
-import { DiaperLogRequest } from '../../../../core/models/diaper-log'
+import { TemplateName } from '../../../../shared/directives/template-name'
+import { DiaperLogRequest, DiaperType } from '../../../../core/models/diaper-log'
 import { TrackerService } from '../../../../core/services/tracker'
+import { BabyService } from '../../../../core/services/baby'
 import { QuickNote, TrackerStep } from '../../tracker.model'
+
+type DiaperFormModel = Omit<DiaperLogRequest, 'diaperType' | 'startTime' | 'timezone'> & {
+  diaperType: DiaperType | null
+  startTime: string | null
+}
+
+function emptyDiaper(): DiaperFormModel {
+  return {
+    diaperType: null,
+    peeColor: null,
+    stoolColor: [],
+    stoolTexture: [],
+    rash: null,
+    rashLocation: [],
+    startTime: null,
+    notes: ''
+  }
+}
 
 @Component({
   selector: 'app-diaper-tracker-dialog',
@@ -26,45 +54,66 @@ import { QuickNote, TrackerStep } from '../../tracker.model'
     MatInputModule,
     MatButtonModule,
     MatDialogModule,
-    MatLabel,
     MatStepperModule,
     MatChipsModule,
     MatTimepickerModule,
-    MatIconModule
+    MatIconModule,
+    MatRadioModule
   ],
   templateUrl: './diaper-tracker-dialog.html',
   styleUrl: './diaper-tracker-dialog.css'
 })
 export class DiaperTrackerDialog {
-  readonly dialogRef = inject(MatDialogRef<DiaperTrackerDialog>)
-  readonly allTemplateRefs = viewChildren(TemplateName)
-  readonly diaperStepper = viewChild.required<MatStepper>('stepper')
+  private trackerService = inject(TrackerService)
+  private babyService = inject(BabyService)
+
+  private readonly dialogRef = inject(MatDialogRef<DiaperTrackerDialog>)
+  private readonly allTemplateRefs = viewChildren(TemplateName)
+  private readonly diaperStepper = viewChild.required<MatStepper>('stepper')
 
   // step order matters
-  readonly wetSteps: TrackerStep[] = [{ name: 'peeColor' }]
-  readonly poopySteps: TrackerStep[] = [{ name: 'stoolColor' }, { name: 'stoolTexture' }]
-  readonly bothTypeSteps: TrackerStep[] = [...this.wetSteps, ...this.poopySteps]
-  readonly staticSteps: TrackerStep[] = [{ name: 'rash' }, { name: 'startTime' }, { name: 'notes' }]
-  readonly quickNotes: QuickNote[] = [
+  // stoolColor/stoolTexture templates are commented out in the HTML for now, so poopy has no extra steps
+  private readonly stepsByDiaperType: Record<DiaperType, TrackerStep[]> = {
+    wet: [{ name: 'peeColor' }],
+    poopy: [],
+    both: [{ name: 'peeColor' }]
+  }
+
+  private readonly diaperModel = signal<DiaperFormModel>(emptyDiaper())
+
+  protected readonly quickNotes: QuickNote[] = [
     { description: 'Weird smell' },
     { description: 'Weird mark/bruise' },
-    { description: 'Bleeding ' }
+    { description: 'Bleeding' }
   ]
-  readonly diaperModel = signal<DiaperLogRequest>({
-    diaperType: null,
-    peeColor: null,
-    stoolColor: [],
-    stoolTexture: [],
-    rash: null,
-    rashLocation: [],
-    startTime: null,
-    notes: ''
-  } as unknown as DiaperLogRequest)
+  protected diaperForm = form(this.diaperModel, (p) => {
+    required(p.diaperType)
+    required(p.startTime)
+  })
+  protected allSteps = computed(() => {
+    const diaperType = this.diaperForm.diaperType().value()
+    const hasRash = !!this.diaperForm.rash().value()
+    const templates = this.allTemplateRefs()
+    if (!diaperType) return []
 
-  protected diaperForm = form(this.diaperModel)
-  protected allSteps: TrackerStep[] = []
+    const steps: TrackerStep[] = [
+      ...this.stepsByDiaperType[diaperType],
+      { name: 'rash' },
+      ...(hasRash ? [{ name: 'rashLocation' }] : []),
+      { name: 'startTime' },
+      { name: 'notes' }
+    ]
 
-  private trackerService = inject(TrackerService)
+    return steps.map((step) => ({
+      ...step,
+      templateRef: templates.find((template) => template.templateName() === step.name)?.templateRef
+    }))
+  })
+  protected readonly babies = this.babyService.babies
+  protected readonly hasMultipleBabies = computed(() => this.babies().length > 1)
+  protected readonly selectedBabyId = linkedSignal(() =>
+    this.babies().length === 1 ? this.babies()[0].id : undefined
+  )
 
   goBack() {
     this.diaperStepper().previous()
@@ -74,26 +123,15 @@ export class DiaperTrackerDialog {
     this.diaperStepper().next()
   }
 
-  updateSteps() {
-    this.allSteps.forEach((step) => {
-      step.templateRef = this.allTemplateRefs().find(
-        (template) => template.templateName() === step.name
-      )?.templateRef
-    })
-  }
-
   onDiaperTypeChange(event: MatChipListboxChange) {
-    this.diaperForm.diaperType().value.set(event.value ?? null)
-    const dynamicSteps =
-      event.value === 'wet'
-        ? this.wetSteps
-        : event.value === 'poopy'
-          ? this.poopySteps
-          : event.value === 'both'
-            ? this.bothTypeSteps
-            : []
-    this.allSteps = [...dynamicSteps, ...this.staticSteps]
-    this.updateSteps()
+    this.diaperModel.update(({ rash, rashLocation, startTime, notes }) => ({
+      ...emptyDiaper(),
+      diaperType: event.value ?? null,
+      rash,
+      rashLocation,
+      startTime,
+      notes
+    }))
   }
 
   onPeeColorChange(event: MatChipListboxChange) {
@@ -101,19 +139,13 @@ export class DiaperTrackerDialog {
   }
 
   onRashChange(event: MatChipListboxChange) {
-    this.diaperForm.rash().value.set(event.value ?? null)
-    const rashLocationStep = this.allSteps.find((step) => step.name === 'rashLocation')
-
-    if (this.diaperForm.rash().value() && !rashLocationStep) {
-      const rashStepIndex = this.allSteps.findIndex((step) => step.name === 'rash')
-      this.allSteps.splice(rashStepIndex + 1, 0, { name: 'rashLocation' })
-      this.updateSteps()
-    }
-
-    if (!this.diaperForm.rash().value() && rashLocationStep) {
-      this.allSteps = this.allSteps.filter((step) => step.name !== 'rashLocation')
-      this.diaperForm.rashLocation().value.set([])
-    }
+    // "None" chip has value "", which we store as null
+    const rash: string | null = event.value || null
+    this.diaperModel.update((model) => ({
+      ...model,
+      rash,
+      rashLocation: rash ? model.rashLocation : []
+    }))
   }
 
   onQuickNotesChange(event: MatChipListboxChange) {
@@ -133,8 +165,15 @@ export class DiaperTrackerDialog {
   }
 
   onSave() {
-    this.trackerService.track('diaper', this.diaperForm().value()).subscribe((succeed) => {
+    const babyId = this.selectedBabyId()
+    const { diaperType, startTime, ...rest } = this.diaperModel()
+    if (!babyId || !diaperType || !startTime) return
+
+    this.trackerService.track('diaper', { ...rest, diaperType, startTime }, babyId).subscribe(
+      (res) => {
+        if (res.result === 'ok') this.dialogRef.close()
+      }
       // TODO: add toasts?
-    })
+    )
   }
 }
