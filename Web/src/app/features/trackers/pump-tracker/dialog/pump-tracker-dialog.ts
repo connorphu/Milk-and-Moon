@@ -14,7 +14,7 @@ import { MatIconModule } from '@angular/material/icon'
 import { TemplateName } from '../../../../shared/directives/template-name'
 import { PumpLogRequest } from '../../../../core/models/pump-log'
 import { TrackerService } from '../../../../core/services/tracker'
-import { QuickNote, TrackerStep } from '../../tracker.model'
+import { INVALID_TIME_MESSAGE, QuickNote, TrackerStep } from '../../tracker.model'
 
 type PumpFormModel = Omit<PumpLogRequest, 'startTime' | 'timezone'> & {
   startTime: string | null
@@ -68,7 +68,7 @@ export class PumpTrackerDialog {
     { description: 'High amount' }
   ]
   protected pumpForm = form(this.pumpModel, (p) => {
-    required(p.startTime)
+    required(p.startTime, { message: 'Start time is required' })
   })
   protected allSteps = computed(() => {
     const templates = this.allTemplateRefs()
@@ -76,6 +76,12 @@ export class PumpTrackerDialog {
       ...step,
       templateRef: templates.find((template) => template.templateName() === step.name)?.templateRef
     }))
+  })
+
+  protected readonly invalidTimeMessage = INVALID_TIME_MESSAGE
+  protected readonly saveError = computed(() => {
+    const error = this.pumpForm().errorSummary()[0]
+    return error && (error.message ?? this.invalidTimeMessage)
   })
 
   goBack() {
@@ -104,7 +110,7 @@ export class PumpTrackerDialog {
 
   onSave() {
     const { startTime, ...rest } = this.pumpModel()
-    if (!startTime) return
+    if (this.pumpForm().invalid() || !startTime) return
 
     this.trackerService.track('pump', { ...rest, startTime }).subscribe(
       (res) => {

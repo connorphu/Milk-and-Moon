@@ -8,3 +8,5 @@ export interface TrackerStep {
 export interface QuickNote {
   description: string
 }
+
+export const INVALID_TIME_MESSAGE = 'Enter a valid time'

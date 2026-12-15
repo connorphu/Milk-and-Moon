@@ -8,6 +8,9 @@
       <input matInput [matTimepicker]="startTime" [formField]="sleepForm.startTime" />
       <mat-timepicker-toggle matIconSuffix [for]="startTime" />
       <mat-timepicker #startTime />
+      @for (error of sleepForm.startTime().errors(); track error.kind) {
+        <mat-error>{{ error.message ?? invalidTimeMessage }}</mat-error>
+      }
     </mat-form-field>
   </div>
   <div>
@@ -16,6 +19,9 @@
       <input matInput [matTimepicker]="endTime" [formField]="sleepForm.endTime" />
       <mat-timepicker-toggle matIconSuffix [for]="endTime" />
       <mat-timepicker #endTime />
+      @for (error of sleepForm.endTime().errors(); track error.kind) {
+        <mat-error>{{ error.message ?? invalidTimeMessage }}</mat-error>
+      }
     </mat-form-field>
   </div>
 </ng-template>
@@ -111,8 +117,14 @@
 </div>
 
 <mat-dialog-actions>
+  <span class="tracker-dialog-error" aria-live="polite">{{ saveError() }}</span>
   <button matButton mat-dialog-close type="button">Cancel</button>
-  <button matButton="filled" [disabled]="sleepForm().invalid()" (click)="onSave()" type="button">
+  <button
+    matButton="filled"
+    [disabled]="sleepForm().invalid() || !selectedBabyId()"
+    (click)="onSave()"
+    type="button"
+  >
     Save
   </button>
 </mat-dialog-actions>
