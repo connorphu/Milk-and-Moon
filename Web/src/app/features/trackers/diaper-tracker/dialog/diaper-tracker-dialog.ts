@@ -23,7 +23,7 @@ import { TemplateName } from '../../../../shared/directives/template-name'
 import { DiaperLogRequest, DiaperType } from '../../../../core/models/diaper-log'
 import { TrackerService } from '../../../../core/services/tracker'
 import { BabyService } from '../../../../core/services/baby'
-import { QuickNote, TrackerStep } from '../../tracker.model'
+import { INVALID_TIME_MESSAGE, QuickNote, TrackerStep } from '../../tracker.model'
 
 type DiaperFormModel = Omit<DiaperLogRequest, 'diaperType' | 'startTime' | 'timezone'> & {
   diaperType: DiaperType | null
@@ -87,8 +87,8 @@ export class DiaperTrackerDialog {
     { description: 'Bleeding' }
   ]
   protected diaperForm = form(this.diaperModel, (p) => {
-    required(p.diaperType)
-    required(p.startTime)
+    required(p.diaperType, { message: 'Select a diaper content type' })
+    required(p.startTime, { message: 'Time is required' })
   })
   protected allSteps = computed(() => {
     const diaperType = this.diaperForm.diaperType().value()
@@ -114,6 +114,14 @@ export class DiaperTrackerDialog {
   protected readonly selectedBabyId = linkedSignal(() =>
     this.babies().length === 1 ? this.babies()[0].id : undefined
   )
+  protected readonly invalidTimeMessage = INVALID_TIME_MESSAGE
+  protected readonly saveError = computed(() => {
+    if (!this.selectedBabyId()) {
+      return this.hasMultipleBabies() ? 'Select a baby' : 'No baby found to log for'
+    }
+    const error = this.diaperForm().errorSummary()[0]
+    return error && (error.message ?? this.invalidTimeMessage)
+  })
 
   goBack() {
     this.diaperStepper().previous()
@@ -167,7 +175,7 @@ export class DiaperTrackerDialog {
   onSave() {
     const babyId = this.selectedBabyId()
     const { diaperType, startTime, ...rest } = this.diaperModel()
-    if (!babyId || !diaperType || !startTime) return
+    if (this.diaperForm().invalid() || !babyId || !diaperType || !startTime) return
 
     this.trackerService.track('diaper', { ...rest, diaperType, startTime }, babyId).subscribe(
       (res) => {

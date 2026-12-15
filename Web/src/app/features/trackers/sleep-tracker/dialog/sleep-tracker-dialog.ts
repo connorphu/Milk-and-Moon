@@ -23,7 +23,7 @@ import { TemplateName } from '../../../../shared/directives/template-name'
 import { SleepLogRequest } from '../../../../core/models/sleep-log'
 import { TrackerService } from '../../../../core/services/tracker'
 import { BabyService } from '../../../../core/services/baby'
-import { QuickNote, TrackerStep } from '../../tracker.model'
+import { INVALID_TIME_MESSAGE, QuickNote, TrackerStep } from '../../tracker.model'
 
 type SleepFormModel = Omit<SleepLogRequest, 'startTime' | 'timezone'> & {
   startTime: string | null
@@ -82,7 +82,7 @@ export class SleepTrackerDialog {
     { description: 'Slept all night' }
   ]
   protected sleepForm = form(this.sleepModel, (p) => {
-    required(p.startTime)
+    required(p.startTime, { message: 'Start time is required' })
   })
   protected allSteps = computed(() => {
     const templates = this.allTemplateRefs()
@@ -96,6 +96,14 @@ export class SleepTrackerDialog {
   protected readonly selectedBabyId = linkedSignal(() =>
     this.babies().length === 1 ? this.babies()[0].id : undefined
   )
+  protected readonly invalidTimeMessage = INVALID_TIME_MESSAGE
+  protected readonly saveError = computed(() => {
+    if (!this.selectedBabyId()) {
+      return this.hasMultipleBabies() ? 'Select a baby' : 'No baby found to log for'
+    }
+    const error = this.sleepForm().errorSummary()[0]
+    return error && (error.message ?? this.invalidTimeMessage)
+  })
 
   goBack() {
     this.sleepStepper().previous()
@@ -128,7 +136,7 @@ export class SleepTrackerDialog {
   onSave() {
     const babyId = this.selectedBabyId()
     const { startTime, ...rest } = this.sleepModel()
-    if (!babyId || !startTime) return
+    if (this.sleepForm().invalid() || !babyId || !startTime) return
 
     this.trackerService.track('sleep', { ...rest, startTime }, babyId).subscribe(
       (res) => {

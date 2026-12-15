@@ -8,7 +8,7 @@ import {
   viewChildren
 } from '@angular/core'
 import { NgTemplateOutlet } from '@angular/common'
-import { form, FormField, required } from '@angular/forms/signals'
+import { form, FormField, required, validate } from '@angular/forms/signals'
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog'
 import { MatFormFieldModule } from '@angular/material/form-field'
 import { MatInputModule } from '@angular/material/input'
@@ -23,7 +23,7 @@ import { MatRadioModule } from '@angular/material/radio'
 import { TemplateName } from '../../../../shared/directives/template-name'
 import { FeedLogRequest, FeedType } from '../../../../core/models/feed-log'
 import { TrackerService } from '../../../../core/services/tracker'
-import { QuickNote, TrackerStep } from '../../tracker.model'
+import { INVALID_TIME_MESSAGE, QuickNote, TrackerStep } from '../../tracker.model'
 import { BabyService } from '../../../../core/services/baby'
 
 type FeedFormModel = Omit<FeedLogRequest, 'feedType' | 'startTime' | 'timezone'> & {
@@ -94,8 +94,18 @@ export class FeedTrackerDialog {
     { description: 'No latch/refusal' }
   ]
   protected feedForm = form(this.feedModel, (p) => {
-    required(p.feedType)
-    required(p.startTime)
+    required(p.feedType, { message: 'Select a feeding type' })
+    required(p.startTime, { message: 'Start time is required' })
+    validate(p.bottleSize, ({ value, valueOf }) =>
+      valueOf(p.feedType) === 'bottle' && value() <= 0
+        ? { kind: 'bottleSize', message: 'Bottle size must be more than 0 oz' }
+        : undefined
+    )
+    validate(p.milkConsumed, ({ value, valueOf }) =>
+      value() > valueOf(p.bottleSize)
+        ? { kind: 'milkConsumed', message: 'Milk consumed cannot be more than the bottle size' }
+        : undefined
+    )
   })
   protected allSteps = computed(() => {
     const feedType = this.feedForm.feedType().value()
@@ -112,6 +122,14 @@ export class FeedTrackerDialog {
   protected readonly selectedBabyId = linkedSignal(() =>
     this.babies().length === 1 ? this.babies()[0].id : undefined
   )
+  protected readonly invalidTimeMessage = INVALID_TIME_MESSAGE
+  protected readonly saveError = computed(() => {
+    if (!this.selectedBabyId()) {
+      return this.hasMultipleBabies() ? 'Select a baby' : 'No baby found to log for'
+    }
+    const error = this.feedForm().errorSummary()[0]
+    return error && (error.message ?? this.invalidTimeMessage)
+  })
 
   goBack() {
     this.feedStepper().previous()
@@ -150,7 +168,7 @@ export class FeedTrackerDialog {
   onSave() {
     const babyId = this.selectedBabyId()
     const { feedType, startTime, ...rest } = this.feedModel()
-    if (!babyId || !feedType || !startTime) return
+    if (this.feedForm().invalid() || !babyId || !feedType || !startTime) return
 
     this.trackerService.track('feed', { ...rest, feedType, startTime }, babyId).subscribe(
       (res) => {

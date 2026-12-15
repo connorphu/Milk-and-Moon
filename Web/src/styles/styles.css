@@ -114,6 +114,13 @@
   padding: 0.5rem 1.25rem 1rem;
 }
 
+.tracker-dialog-error {
+  margin-right: auto;
+  padding-left: 0.5rem;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-error);
+}
+
 .tracker-dialog-body mat-label {
   font: var(--mat-sys-label-large);
   color: var(--mat-sys-on-surface-variant);
