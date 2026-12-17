@@ -50,16 +50,6 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.timeline-empty {
-  margin: 0;
-  padding: 1.5rem 1rem;
-  text-align: center;
-  border-radius: 1rem;
-  background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-medium);
-}
-
 .timeline-item.feed {
   --tracker-bg: var(--tracker-feed-bg);
   --tracker-color: var(--tracker-feed);

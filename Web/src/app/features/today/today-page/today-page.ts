@@ -6,10 +6,11 @@ import { TrackerService } from '../../../core/services/tracker'
 import { toSignal } from '@angular/core/rxjs-interop'
 import { DateTime } from 'luxon'
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner'
+import { EmptyState } from '../../../shared/components/empty-state/empty-state'
 
 @Component({
   selector: 'app-today-page',
-  imports: [LogPanel, DailySummary, TimelineList, MatProgressSpinnerModule],
+  imports: [LogPanel, DailySummary, TimelineList, MatProgressSpinnerModule, EmptyState],
   templateUrl: './today-page.html',
   styleUrl: './today-page.css'
 })
