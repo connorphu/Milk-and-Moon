@@ -15,19 +15,25 @@ import { MatChipListboxChange, MatChipsModule } from '@angular/material/chips'
 import { MatFormFieldModule } from '@angular/material/form-field'
 import { MatButtonModule } from '@angular/material/button'
 import { MatIconModule } from '@angular/material/icon'
-import { MatTimepickerModule } from '@angular/material/timepicker'
+import { NgxMatTimepickerComponent, NgxMatTimepickerToggleComponent } from 'ngx-mat-timepicker'
 import { MatInputModule } from '@angular/material/input'
 import { MatRadioModule } from '@angular/material/radio'
-import { provideNativeDateAdapter } from '@angular/material/core'
 import { TemplateName } from '../../../../shared/directives/template-name'
 import { DiaperLogRequest, DiaperType } from '../../../../core/models/diaper-log'
 import { TrackerService } from '../../../../core/services/tracker'
 import { BabyService } from '../../../../core/services/baby'
-import { INVALID_TIME_MESSAGE, QuickNote, TrackerStep } from '../../tracker.model'
+import {
+  INVALID_TIME_MESSAGE,
+  QuickNote,
+  currentTime,
+  toIsoTime,
+  TrackerStep,
+  validTime
+} from '../../tracker.model'
 
 type DiaperFormModel = Omit<DiaperLogRequest, 'diaperType' | 'startTime' | 'timezone'> & {
   diaperType: DiaperType | null
-  startTime: string | null
+  startTime: string
 }
 
 function emptyDiaper(): DiaperFormModel {
@@ -38,14 +44,13 @@ function emptyDiaper(): DiaperFormModel {
     stoolTexture: [],
     rash: null,
     rashLocation: [],
-    startTime: null,
+    startTime: '',
     notes: ''
   }
 }
 
 @Component({
   selector: 'app-diaper-tracker-dialog',
-  providers: [provideNativeDateAdapter()],
   imports: [
     NgTemplateOutlet,
     TemplateName,
@@ -56,7 +61,8 @@ function emptyDiaper(): DiaperFormModel {
     MatDialogModule,
     MatStepperModule,
     MatChipsModule,
-    MatTimepickerModule,
+    NgxMatTimepickerComponent,
+    NgxMatTimepickerToggleComponent,
     MatIconModule,
     MatRadioModule
   ],
@@ -89,6 +95,7 @@ export class DiaperTrackerDialog {
   protected diaperForm = form(this.diaperModel, (p) => {
     required(p.diaperType, { message: 'Select a diaper content type' })
     required(p.startTime, { message: 'Time is required' })
+    validTime(p.startTime)
   })
   protected allSteps = computed(() => {
     const diaperType = this.diaperForm.diaperType().value()
@@ -115,6 +122,7 @@ export class DiaperTrackerDialog {
     this.babies().length === 1 ? this.babies()[0].id : undefined
   )
   protected readonly invalidTimeMessage = INVALID_TIME_MESSAGE
+  protected readonly defaultTime = currentTime()
   protected readonly saveError = computed(() => {
     if (!this.selectedBabyId()) {
       return this.hasMultipleBabies() ? 'Select a baby' : 'No baby found to log for'
@@ -177,11 +185,13 @@ export class DiaperTrackerDialog {
     const { diaperType, startTime, ...rest } = this.diaperModel()
     if (this.diaperForm().invalid() || !babyId || !diaperType || !startTime) return
 
-    this.trackerService.track('diaper', { ...rest, diaperType, startTime }, babyId).subscribe(
-      (res) => {
-        if (res.result === 'ok') this.dialogRef.close()
-      }
-      // TODO: add toasts?
-    )
+    this.trackerService
+      .track('diaper', { ...rest, diaperType, startTime: toIsoTime(startTime) }, babyId)
+      .subscribe(
+        (res) => {
+          if (res.result === 'ok') this.dialogRef.close()
+        }
+        // TODO: add toasts?
+      )
   }
 }

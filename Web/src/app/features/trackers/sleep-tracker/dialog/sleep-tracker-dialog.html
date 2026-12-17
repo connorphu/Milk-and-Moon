@@ -5,9 +5,13 @@
   <div>
     <mat-form-field>
       <mat-label>Start Time</mat-label>
-      <input matInput [matTimepicker]="startTime" [formField]="sleepForm.startTime" />
-      <mat-timepicker-toggle matIconSuffix [for]="startTime" />
-      <mat-timepicker #startTime />
+      <input matInput [formField]="sleepForm.startTime" (click)="startTime.open()" />
+      <ngx-mat-timepicker-toggle matIconSuffix [for]="startTime" />
+      <ngx-mat-timepicker
+        #startTime
+        [defaultTime]="sleepForm.startTime().value() ?? defaultTime"
+        (timeSet)="sleepForm.startTime().value.set($event)"
+      />
       @for (error of sleepForm.startTime().errors(); track error.kind) {
         <mat-error>{{ error.message ?? invalidTimeMessage }}</mat-error>
       }
@@ -16,9 +20,13 @@
   <div>
     <mat-form-field>
       <mat-label>End Time</mat-label>
-      <input matInput [matTimepicker]="endTime" [formField]="sleepForm.endTime" />
-      <mat-timepicker-toggle matIconSuffix [for]="endTime" />
-      <mat-timepicker #endTime />
+      <input matInput [formField]="sleepForm.endTime" (click)="endTime.open()" />
+      <ngx-mat-timepicker-toggle matIconSuffix [for]="endTime" />
+      <ngx-mat-timepicker
+        #endTime
+        [defaultTime]="sleepForm.endTime().value() ?? defaultTime"
+        (timeSet)="sleepForm.endTime().value.set($event)"
+      />
       @for (error of sleepForm.endTime().errors(); track error.kind) {
         <mat-error>{{ error.message ?? invalidTimeMessage }}</mat-error>
       }

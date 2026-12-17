@@ -80,9 +80,13 @@
 <ng-template template-name="startTime">
   <mat-form-field>
     <mat-label>Time</mat-label>
-    <input matInput [matTimepicker]="startTime" [formField]="diaperForm.startTime" />
-    <mat-timepicker-toggle matIconSuffix [for]="startTime" />
-    <mat-timepicker #startTime />
+    <input matInput [formField]="diaperForm.startTime" (click)="startTime.open()" />
+    <ngx-mat-timepicker-toggle matIconSuffix [for]="startTime" />
+    <ngx-mat-timepicker
+      #startTime
+      [defaultTime]="diaperForm.startTime().value() ?? defaultTime"
+      (timeSet)="diaperForm.startTime().value.set($event)"
+    />
     @for (error of diaperForm.startTime().errors(); track error.kind) {
       <mat-error>{{ error.message ?? invalidTimeMessage }}</mat-error>
     }

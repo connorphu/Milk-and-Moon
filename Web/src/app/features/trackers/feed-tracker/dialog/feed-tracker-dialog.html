@@ -5,9 +5,13 @@
   <div>
     <mat-form-field>
       <mat-label>Start Time</mat-label>
-      <input matInput [matTimepicker]="startTime" [formField]="feedForm.startTime" />
-      <mat-timepicker-toggle matIconSuffix [for]="startTime" />
-      <mat-timepicker #startTime />
+      <input matInput [formField]="feedForm.startTime" (click)="startTime.open()" />
+      <ngx-mat-timepicker-toggle matIconSuffix [for]="startTime" />
+      <ngx-mat-timepicker
+        #startTime
+        [defaultTime]="feedForm.startTime().value() ?? defaultTime"
+        (timeSet)="feedForm.startTime().value.set($event)"
+      />
       @for (error of feedForm.startTime().errors(); track error.kind) {
         <mat-error>{{ error.message ?? invalidTimeMessage }}</mat-error>
       }
@@ -16,9 +20,13 @@
   <div>
     <mat-form-field>
       <mat-label>End Time</mat-label>
-      <input matInput [matTimepicker]="endTime" [formField]="feedForm.endTime" />
-      <mat-timepicker-toggle matIconSuffix [for]="endTime" />
-      <mat-timepicker #endTime />
+      <input matInput [formField]="feedForm.endTime" (click)="endTime.open()" />
+      <ngx-mat-timepicker-toggle matIconSuffix [for]="endTime" />
+      <ngx-mat-timepicker
+        #endTime
+        [defaultTime]="feedForm.endTime().value() ?? defaultTime"
+        (timeSet)="feedForm.endTime().value.set($event)"
+      />
       @for (error of feedForm.endTime().errors(); track error.kind) {
         <mat-error>{{ error.message ?? invalidTimeMessage }}</mat-error>
       }

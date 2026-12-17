@@ -9,30 +9,37 @@ import {
 } from '@angular/core'
 import { NgTemplateOutlet } from '@angular/common'
 import { form, FormField, required } from '@angular/forms/signals'
-import { provideNativeDateAdapter } from '@angular/material/core'
 import { MatButtonModule } from '@angular/material/button'
 import { MatChipListboxChange, MatChipsModule } from '@angular/material/chips'
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog'
 import { MatFormFieldModule } from '@angular/material/form-field'
 import { MatInputModule } from '@angular/material/input'
 import { MatStepper, MatStepperModule } from '@angular/material/stepper'
-import { MatTimepickerModule } from '@angular/material/timepicker'
+import { NgxMatTimepickerComponent, NgxMatTimepickerToggleComponent } from 'ngx-mat-timepicker'
 import { MatIconModule } from '@angular/material/icon'
 import { MatRadioModule } from '@angular/material/radio'
 import { TemplateName } from '../../../../shared/directives/template-name'
 import { SleepLogRequest } from '../../../../core/models/sleep-log'
 import { TrackerService } from '../../../../core/services/tracker'
 import { BabyService } from '../../../../core/services/baby'
-import { INVALID_TIME_MESSAGE, QuickNote, TrackerStep } from '../../tracker.model'
+import {
+  INVALID_TIME_MESSAGE,
+  QuickNote,
+  currentTime,
+  toIsoTime,
+  TrackerStep,
+  validTime
+} from '../../tracker.model'
 
-type SleepFormModel = Omit<SleepLogRequest, 'startTime' | 'timezone'> & {
-  startTime: string | null
+type SleepFormModel = Omit<SleepLogRequest, 'startTime' | 'endTime' | 'timezone'> & {
+  startTime: string
+  endTime: string
 }
 
 function emptySleep(): SleepFormModel {
   return {
-    startTime: null,
-    endTime: null,
+    startTime: '',
+    endTime: '',
     location: null,
     wakeReasons: [],
     notes: ''
@@ -41,7 +48,6 @@ function emptySleep(): SleepFormModel {
 
 @Component({
   selector: 'app-sleep-tracker-dialog',
-  providers: [provideNativeDateAdapter()],
   imports: [
     NgTemplateOutlet,
     TemplateName,
@@ -52,7 +58,8 @@ function emptySleep(): SleepFormModel {
     MatDialogModule,
     MatStepperModule,
     MatChipsModule,
-    MatTimepickerModule,
+    NgxMatTimepickerComponent,
+    NgxMatTimepickerToggleComponent,
     MatIconModule,
     MatRadioModule
   ],
@@ -83,6 +90,8 @@ export class SleepTrackerDialog {
   ]
   protected sleepForm = form(this.sleepModel, (p) => {
     required(p.startTime, { message: 'Start time is required' })
+    validTime(p.startTime)
+    validTime(p.endTime)
   })
   protected allSteps = computed(() => {
     const templates = this.allTemplateRefs()
@@ -97,6 +106,7 @@ export class SleepTrackerDialog {
     this.babies().length === 1 ? this.babies()[0].id : undefined
   )
   protected readonly invalidTimeMessage = INVALID_TIME_MESSAGE
+  protected readonly defaultTime = currentTime()
   protected readonly saveError = computed(() => {
     if (!this.selectedBabyId()) {
       return this.hasMultipleBabies() ? 'Select a baby' : 'No baby found to log for'
@@ -138,11 +148,21 @@ export class SleepTrackerDialog {
     const { startTime, ...rest } = this.sleepModel()
     if (this.sleepForm().invalid() || !babyId || !startTime) return
 
-    this.trackerService.track('sleep', { ...rest, startTime }, babyId).subscribe(
-      (res) => {
-        if (res.result === 'ok') this.dialogRef.close()
-      }
-      // TODO: add toasts?
-    )
+    this.trackerService
+      .track(
+        'sleep',
+        {
+          ...rest,
+          startTime: toIsoTime(startTime),
+          endTime: toIsoTime(rest.endTime)
+        },
+        babyId
+      )
+      .subscribe(
+        (res) => {
+          if (res.result === 'ok') this.dialogRef.close()
+        }
+        // TODO: add toasts?
+      )
   }
 }
