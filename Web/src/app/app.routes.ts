@@ -15,6 +15,10 @@ export const routes: Routes = [
         path: 'login',
         loadComponent: () =>
           import('./features/auth/login-page/login-page').then((m) => m.LoginPageComponent)
+      },
+      {
+        path: '**',
+        redirectTo: 'login'
       }
     ]
   },
@@ -46,7 +50,8 @@ export const routes: Routes = [
       },
       {
         path: '**',
-        redirectTo: 'today'
+        loadComponent: () =>
+          import('./features/not-found/not-found-page/not-found-page').then((m) => m.NotFoundPage)
       }
     ]
   },

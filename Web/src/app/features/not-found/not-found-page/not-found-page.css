@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+.not-found {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 100vh;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+}
+
+.not-found-title {
+  margin: 0;
+  text-align: center;
+  font: var(--mat-sys-display-medium);
+  color: var(--mat-sys-on-surface);
+}

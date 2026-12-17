@@ -1,1 +1,9 @@
-<p>empty-state works!</p>
+<img
+  class="empty-state-image"
+  ngSrc="assets/crying-baby.png"
+  alt=""
+  [width]="imageSize()"
+  [height]="imageSize()"
+/>
+<p class="empty-state-message">{{ message() }}</p>
+<ng-content />

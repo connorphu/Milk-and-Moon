@@ -2,10 +2,11 @@ import { Component, computed, input } from '@angular/core'
 import { MatIconModule } from '@angular/material/icon'
 import { LogResponse } from '../../../core/models/log-contracts'
 import { DateTime } from 'luxon'
+import { EmptyState } from '../../../shared/components/empty-state/empty-state'
 
 @Component({
   selector: 'app-timeline-list',
-  imports: [MatIconModule],
+  imports: [MatIconModule, EmptyState],
   templateUrl: './timeline-list.html',
   styleUrl: './timeline-list.css'
 })
